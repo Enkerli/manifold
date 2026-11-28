@@ -61,7 +61,7 @@ This distinction is first-class in the schema. It's what separates a documentati
 | Controller | Manufacturer | Status |
 |---|---|---|
 | [Sylphyo](controllers/wind/sylphyo.yaml) | Aodyo | draft |
-| [Zefiro / Zefiro Pro](controllers/wind/zefiro.yaml) | Artinoise | stub |
+| [Zefiro / Zefiro Pro](controllers/wind/zefiro.yaml) | Artinoise | draft (breath measured) |
 | [WX11](controllers/wind/wx11.yaml) | Yamaha | stub |
 | [EWI-USB](controllers/wind/ewi-usb.yaml) | Akai | stub |
 | [re.corder](controllers/wind/re-corder.yaml) | Artinoise | stub |

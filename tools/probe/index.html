@@ -69,6 +69,7 @@ pre { font-family: var(--mono); font-size: 0.82rem; background: var(--bg); borde
       <label>Input <select id="input" disabled><option value="">None</option></select></label>
       <button id="record" disabled><span class="rec" id="rec-dot"></span> Record</button>
       <button id="clear">Clear</button>
+      <label><input type="checkbox" id="hear"> Hear it</label>
       <span class="status" id="status" role="status">Web MIDI needs Chrome, Edge or another browser that supports it.</span>
     </div>
   </section>
@@ -111,6 +112,7 @@ pre { font-family: var(--mono); font-size: 0.82rem; background: var(--bg); borde
       <li><strong>Update rate:</strong> hold a control in steady motion (a long, even breath crescendo) for a few seconds.</li>
       <li><strong>14-bit:</strong> a CC from 0–31 followed within 3 ms by the same CC + 32 is treated as one 14-bit value. NRPNs (CC 99/98 with 6/38) are reported separately.</li>
       <li><strong>MPE:</strong> notes and pitch bend on several channels at once show up as one stream per channel; the summary counts the channels.</li>
+      <li><strong>Hear it</strong> plays a plain tone: breath (CC2, CC11 or channel pressure) sets its level and brightness, notes set its pitch. It follows the raw values with no smoothing, so steps and snaps are audible as they are.</li>
       <li>Nothing leaves the page. Copy the YAML into the controller's profile and mark the values as measured.</li>
     </ul>
   </section>
@@ -309,11 +311,36 @@ async function enable() {
   $("status").textContent = `${access.inputs.size} input(s) found. Choose one.`;
 }
 
+// ── Hear it: a monitor tone, deliberately unsmoothed ────────────────────────
+let ctx = null, osc = null, filt = null, amp = null;
+function startTone() {
+  ctx ??= new AudioContext();
+  if (ctx.state === "suspended") ctx.resume();
+  if (osc) return;
+  osc = ctx.createOscillator(); osc.type = "sawtooth"; osc.frequency.value = 220;
+  filt = ctx.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 300; filt.Q.value = 0.7;
+  amp = ctx.createGain(); amp.gain.value = 0;
+  osc.connect(filt).connect(amp).connect(ctx.destination); osc.start();
+}
+function stopTone() { if (osc) { osc.stop(); osc.disconnect(); osc = filt = amp = null; } }
+function monitor(bytes) {
+  if (!osc) return;
+  const type = bytes[0] & 0xf0, t = ctx.currentTime;
+  let level = null;
+  if (type === 0xb0 && (bytes[1] === 2 || bytes[1] === 11)) level = bytes[2] / 127;
+  else if (type === 0xd0) level = bytes[1] / 127;
+  else if (type === 0x90 && bytes[2] > 0) osc.frequency.setValueAtTime(440 * 2 ** ((bytes[1] - 69) / 12), t);
+  if (level !== null) {
+    amp.gain.setValueAtTime(0.3 * level * level, t);           // set, not ramp: steps stay audible
+    filt.frequency.setValueAtTime(200 + 4000 * level * level, t);
+  }
+}
+
 function choose() {
   if (input) input.onmidimessage = null;
   input = access && access.inputs.get($("input").value) || null;
   $("record").disabled = !input;
-  if (input) { input.onmidimessage = (e) => { if (recording) { A.feed(e.timeStamp, Array.from(e.data)); scheduleRender(); } };
+  if (input) { input.onmidimessage = (e) => { monitor(e.data); if (recording) { A.feed(e.timeStamp, Array.from(e.data)); scheduleRender(); } };
     $("status").textContent = `Listening to ${input.name}. Press Record.`; }
 }
 
@@ -330,6 +357,7 @@ async function copy(text, what) {
 }
 
 $("enable").addEventListener("click", enable);
+$("hear").addEventListener("change", () => ($("hear").checked ? startTone() : stopTone()));
 $("input").addEventListener("change", choose);
 $("record").addEventListener("click", toggleRecord);
 $("clear").addEventListener("click", () => { A.reset(); selected = null; render(); });

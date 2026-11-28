@@ -8,7 +8,7 @@ meta:
   version: null             # Standard and Pro variants; Pro adds accelerometer
   category: wind
   schema_version: "0.2"
-  status: stub
+  status: draft
   notes: >
     Breath-only controller — does not generate notes from fingering.
     Designed to be paired with a keyboard or other note source.
@@ -48,8 +48,13 @@ sends:
   ccs:
     - cc: 2
       name: Breath
-      description: TODO — confirm CC2 vs CC11 vs channel pressure
+      description: >
+        Measured 2026-11-28 (tools/probe, base model): CC2 on channel 1,
+        126 of 128 values seen, steps of 1 when breath changes slowly.
+        Sent only on change, on a 5 ms grid (200 msg/s at most).
+      param_type: continuous
       resolution: 7bit
+      update_rate: 200        # measured: maximum, while moving
       configurable: null    # TODO
     # Zefiro Pro accelerometer CCs — TODO: research
     - cc: null
@@ -70,7 +75,10 @@ sends:
 
 expression:
   breath:
-    source: cc2           # TODO: verify
+    source: cc2           # measured 2026-11-28
+    param_type: continuous
+    resolution: 7bit      # measured
+    update_rate: 200      # measured: 5 ms grid, sent only on change
     notes: Primary and only expression on standard model
   pressure: null
   slide: null
@@ -90,6 +98,20 @@ vane:
   recommended_mappings: {}
   quirks:
     - Breath-only — must be paired with a separate note source in Vane
+    - >
+      Measured 2026-11-28: the top of the range is reached in one or two
+      5 ms steps (e.g. 81 → 127, 99 → 127), and 127 is hit on most
+      phrases. Either the response curve is steep at the top or the gain
+      saturates (check sensitivity/curve settings, if any).
+    - >
+      Measured: on release, breath often snaps to 0 from a mid value
+      (26 → 0, 39 → 26 → 0, 12 → 0) instead of ramping down, which is
+      audible as an abrupt note end on breath-to-amplitude patches.
+    - >
+      Measured: at steady low breath the value dithers between neighbours
+      (20, 21, 20, 21…), which suggests a finer underlying signal
+      quantised to 7 bits. Suggestive, not proof of sensor resolution.
+    - Sent CC1 = 0 once at the end of a capture (on disconnect?). TODO verify
     - Artinoise also makes re.corder; check for shared MIDI conventions
   notes: >
     Open question (2026-11): is the breath SENSOR finer than its 7-bit

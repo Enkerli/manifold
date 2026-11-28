@@ -8,7 +8,7 @@ meta:
   version: null
   category: wind
   schema_version: "0.2"
-  status: stub
+  status: draft
   notes: >
     Wind synthesizer that also works as a wind controller. Sends MIDI much like
     the Sylphyo and appears over USB audio too, so a computer gets both its
@@ -27,11 +27,46 @@ implementation:
   config_method: null       # TODO: verify
   notes: null
 
-# sends / expression: TODO. Measure with tools/probe (sweep each control, then play)
-# and copy the measured values here, marked as measured.
+# Measured 2026-11-28 with tools/probe ("Diosynth WS-1 USB MIDI"), owner's unit.
+sends:
+  notes: true             # measured: note range 26–84 in the capture
+  velocity: true          # measured: 29 distinct values, 1–127
+  pitch_bend: true        # measured; source control TODO (owner to identify)
+  clock: true             # measured: MIDI clock (F8) every ~20.8 ms (120 BPM), even when idle
+  ccs:
+    - cc: 2
+      name: Breath
+      description: >
+        Measured: channel 5, always sent together with CC11 carrying the same
+        value. About 400 msg/s (2.5 ms grid). Only 83 of 128 values appear:
+        slow changes step +1, +2, +1, +2…, i.e. roughly 86 internal levels
+        rescaled to 0–127 (≈ 6.4 bits).
+      param_type: continuous
+      resolution: 7bit        # message; content ≈ 6.4 bits (measured)
+      update_rate: 400        # measured
+    - cc: 11
+      name: Breath (duplicate of CC2)
+      description: Measured identical to CC2, same timestamps.
+      param_type: continuous
+      resolution: 7bit
+      update_rate: 400
+    # Measured but unidentified (owner to label which control each is):
+    #   CC21 0–127, fast single sweeps · CC22 0–127, sweeps ·
+    #   CC25 0–127, ~31 msg/s · CC26 coarse steps of 8 · CC27 0–95, ~119 msg/s
+
 
 vane:
   profile_status: stub
   quirks:
     - USB audio and MIDI at once (owner's experience)
+    - >
+      Measured: legato note changes send the new note-on 4–7 ms BEFORE the old
+      note's note-off (velocity-0 note-on), so mono/legato synths see an overlap.
+    - >
+      Measured: breath goes out twice (CC2 and CC11, same value), at 400 msg/s
+      each. Filter one out if the receiver treats both as expression.
+    - >
+      Measured: pitch bend moves mostly in MSB steps of 3 with LSB 0 (≈ 5–7 bits
+      in practice), despite being a 14-bit message.
+    - Sends MIDI clock continuously; receivers that slave to clock will follow it
   notes: null

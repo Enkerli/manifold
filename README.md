@@ -65,7 +65,7 @@ This distinction is first-class in the schema. It's what separates a documentati
 | [WX11](controllers/wind/wx11.yaml) | Yamaha | stub |
 | [EWI-USB](controllers/wind/ewi-usb.yaml) | Akai | stub |
 | [re.corder](controllers/wind/re-corder.yaml) | Artinoise | stub |
-| [Diosynth](controllers/wind/diosynth.yaml) | TODO | stub |
+| [Diosynth](controllers/wind/diosynth.yaml) | TODO | draft (measured) |
 | [Airmotion Neo](controllers/wind/airmotion-neo.yaml) | Papritech | stub |
 
 ### MPE Surface

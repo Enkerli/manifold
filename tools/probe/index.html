@@ -85,7 +85,7 @@ pre { font-family: var(--mono); font-size: 0.82rem; background: var(--bg); borde
         <tbody id="rows"><tr><td colspan="8" class="muted">Nothing captured yet.</td></tr></tbody>
       </table>
     </div>
-    <p class="help" style="margin-top:8px">Rate is the median while the control is moving (gaps over 250 ms are ignored). "Effective bits" comes from the range divided by the smallest step actually seen, so a 14-bit message that only ever moves in steps of 128 counts as 7 bits.</p>
+    <p class="help" style="margin-top:8px">Rate is the median while the control is moving (gaps over 250 ms are ignored). "Effective bits" is the smaller of two estimates: the range divided by the smallest step seen, and the number of distinct values seen. So a 14-bit message that only moves in steps of 128 counts as 7 bits, and so does one that mixes coarse steps with the odd fine one.</p>
   </section>
 
   <div class="grid2">
@@ -198,7 +198,12 @@ function makeAnalyzer() {
     let minStep = Infinity;
     for (let i = 1; i < distinct.length; i++) minStep = Math.min(minStep, distinct[i] - distinct[i - 1]);
     const lo = distinct[0], hi = distinct[distinct.length - 1];
-    const effBits = distinct.length > 1 ? Math.log2((hi - lo) / minStep + 1) : 0;
+    const stepBits = distinct.length > 1 ? Math.log2((hi - lo) / minStep + 1) : 0;
+    // Conservative: bits needed to number the values actually seen. A source that
+    // mixes coarse steps with the odd fine one (MSB steps of 3, say) scores high on
+    // stepBits alone; the smaller of the two is what the stream really carries.
+    const countBits = distinct.length > 1 ? Math.log2(distinct.length) : 0;
+    const effBits = Math.min(stepBits, countBits);
     const gaps = [];
     for (let i = 1; i < s.samples.length; i++) {
       const g = s.samples[i].t - s.samples[i - 1].t;
@@ -214,7 +219,7 @@ function makeAnalyzer() {
     return {
       messages: vals.length, distinct: distinct.length, lo, hi,
       minStep: distinct.length > 1 ? minStep : null,
-      effBits, rate: median ? 1000 / median : null, repeats, bigJump,
+      effBits, stepBits, countBits, rate: median ? 1000 / median : null, repeats, bigJump,
     };
   }
 
@@ -232,7 +237,7 @@ const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "
 function notesFor(s, st) {
   const tags = [];
   if (s.kind === "cc14" || s.kind === "nrpn") tags.push(`<span class="tag hi">14-bit message</span>`);
-  if ((s.kind === "pitch_bend" || s.kind === "cc14" || s.kind === "nrpn") && st.minStep >= 128) tags.push(`<span class="tag warn">7-bit in disguise</span>`);
+  if ((s.kind === "pitch_bend" || s.kind === "cc14" || s.kind === "nrpn") && st.effBits < 8) tags.push(`<span class="tag warn">7-bit in disguise</span>`);
   if (s.kind === "cc" && st.distinct > 1 && st.minStep > 1) tags.push(`<span class="tag warn">skips values (step ${st.minStep})</span>`);
   if (st.repeats > st.messages * 0.3 && st.messages > 20) tags.push(`<span class="tag">${Math.round(100 * st.repeats / st.messages)}% repeats</span>`);
   return tags.join(" ");
@@ -269,7 +274,7 @@ function yaml(list) {
     const res = s.max > 127 ? (st.effBits > 7.5 ? "14bit" : "7bit  # 14-bit message, 7-bit content") : "7bit";
     out.push(`    - stream: "${s.label}"`, `      kind: ${s.kind}`, `      messages: ${st.messages}`,
       `      distinct_values: ${st.distinct}`, `      range: [${st.lo}, ${st.hi}]`,
-      `      min_step: ${st.minStep ?? "null"}`, `      effective_bits: ${fmt(st.effBits, 1)}`,
+      `      min_step: ${st.minStep ?? "null"}`, `      effective_bits: ${fmt(st.effBits, 1)}   # min of ${fmt(st.stepBits, 1)} (range/step) and ${fmt(st.countBits, 1)} (distinct values)`,
       `      resolution: ${res}`, `      update_rate: ${st.rate ? Math.round(st.rate) : "null"}   # msg/s, median while moving`);
   }
   return out.join("\n");

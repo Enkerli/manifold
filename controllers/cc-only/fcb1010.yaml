@@ -1,0 +1,38 @@
+# Vane Controller Profile — FCB1010
+# Schema version: 0.2
+
+meta:
+  name: FCB1010
+  slug: fcb1010
+  manufacturer: Behringer
+  version: null
+  category: cc-only
+  schema_version: "0.2"
+  status: stub
+  notes: >
+    Floor controller with ten preset footswitches, two bank switches and two
+    expression pedals (verify). MIDI DIN. Long-standing community firmware
+    alternatives exist (verify current state). Listed in the README roadmap.
+
+connectivity:
+  protocol: [standard-midi]
+  connection: [midi-din]
+  middleware_required: true
+  middleware: []
+  companion_app: null       # TODO: verify
+  companion_app_platforms: []
+
+implementation:
+  type: null                # TODO: verify
+  config_method: null       # TODO: verify
+  notes: null
+
+# sends / expression: TODO. Measure with tools/probe (sweep each control, then play)
+# and copy the measured values here, marked as measured.
+
+vane:
+  profile_status: stub
+  quirks:
+    - Hard to set up from the device itself (owner's experience)
+    - Bulky: a desk or home device rather than a jam one
+  notes: null

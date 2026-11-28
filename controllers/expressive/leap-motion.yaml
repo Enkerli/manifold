@@ -1,0 +1,39 @@
+# Vane Controller Profile — Leap Motion Controller
+# Schema version: 0.2
+
+meta:
+  name: Leap Motion Controller
+  slug: leap-motion
+  manufacturer: Ultraleap (formerly Leap Motion)
+  version: null
+  category: expressive
+  schema_version: "0.2"
+  status: stub
+  notes: >
+    Infrared hand-tracking camera. Sends no MIDI itself: hand data reaches
+    music software through middleware (historically GECO, by Geert Bevin).
+    macOS support has stalled and there was never official iPad support
+    (owner's experience; verify current Ultraleap software for Apple Silicon).
+
+connectivity:
+  protocol: [proprietary]
+  connection: [usb]
+  middleware_required: true
+  middleware: [geco]  # and others; TODO: list current options
+  companion_app: null       # TODO: verify
+  companion_app_platforms: []
+
+implementation:
+  type: null                # TODO: verify
+  config_method: null       # TODO: verify
+  notes: null
+
+# sends / expression: TODO. Measure with tools/probe (sweep each control, then play)
+# and copy the measured values here, marked as measured.
+
+vane:
+  profile_status: stub
+  quirks:
+    - Needs middleware and per-gesture setup before it makes music
+    - No iPad path; camera-based hand tracking is the likely iPad alternative
+  notes: null

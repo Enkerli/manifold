@@ -1,0 +1,38 @@
+# Vane Controller Profile — Instrument 1
+# Schema version: 0.2
+
+meta:
+  name: Instrument 1
+  slug: instrument-1
+  manufacturer: Artiphon
+  version: null
+  category: expressive
+  schema_version: "0.2"
+  status: stub
+  notes: >
+    Guitar-like multi-technique instrument (strum, tap, bow-like playing).
+    Least explored of the Artiphon devices; processor, firmware protection
+    and configuration protocol unknown. Don't assume Orba compatibility.
+    See music-suite docs/HARDWARE_REPURPOSING.md §3.3.
+
+connectivity:
+  protocol: [standard-midi]
+  connection: [usb, bluetooth-midi]  # TODO: verify
+  middleware_required: true
+  middleware: []
+  companion_app: null       # TODO: verify
+  companion_app_platforms: []
+
+implementation:
+  type: null                # TODO: verify
+  config_method: null       # TODO: verify
+  notes: null
+
+# sends / expression: TODO. Measure with tools/probe (sweep each control, then play)
+# and copy the measured values here, marked as measured.
+
+vane:
+  profile_status: stub
+  quirks:
+    - Artiphon ceased trading (2025, reported): preserve the companion app and firmware
+  notes: null

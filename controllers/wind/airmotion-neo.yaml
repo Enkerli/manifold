@@ -1,0 +1,36 @@
+# Vane Controller Profile — Airmotion Neo
+# Schema version: 0.2
+
+meta:
+  name: Airmotion Neo
+  slug: airmotion-neo
+  manufacturer: Papritech
+  version: null
+  category: wind
+  schema_version: "0.2"
+  status: stub
+  notes: >
+    Breath controller intended to sit beside a grid or keyboard.
+    Owner reports a lot of trouble getting it working (2026-11); details TODO.
+
+connectivity:
+  protocol: [standard-midi]  # TODO: verify
+  connection: []  # TODO: verify
+  middleware_required: true
+  middleware: []
+  companion_app: null       # TODO: verify
+  companion_app_platforms: []
+
+implementation:
+  type: null                # TODO: verify
+  config_method: null       # TODO: verify
+  notes: null
+
+# sends / expression: TODO. Measure with tools/probe (sweep each control, then play)
+# and copy the measured values here, marked as measured.
+
+vane:
+  profile_status: stub
+  quirks:
+    - Setup trouble reported by owner (2026-11): document what fails
+  notes: null

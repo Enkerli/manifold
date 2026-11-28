@@ -34,7 +34,7 @@ manifold/
 │   └── cc-only/        # Pure control surfaces
 ├── SCHEMA.md           # Full field documentation
 ├── _template.yaml      # Blank profile to copy
-└── tools/              # Validators, exporters (in development)
+└── tools/              # probe/ (measure a controller in the browser); validators, exporters to come
 ```
 
 Each controller is a single `.yaml` file following the [schema](SCHEMA.md).
@@ -65,6 +65,8 @@ This distinction is first-class in the schema. It's what separates a documentati
 | [WX11](controllers/wind/wx11.yaml) | Yamaha | stub |
 | [EWI-USB](controllers/wind/ewi-usb.yaml) | Akai | stub |
 | [re.corder](controllers/wind/re-corder.yaml) | Artinoise | stub |
+| [Diosynth](controllers/wind/diosynth.yaml) | TODO | stub |
+| [Airmotion Neo](controllers/wind/airmotion-neo.yaml) | Papritech | stub |
 
 ### MPE Surface
 | Controller | Manufacturer | Status |
@@ -79,6 +81,8 @@ This distinction is first-class in the schema. It's what separates a documentati
 | [Eigenharp Pico](controllers/expressive/eigenharp-pico.yaml) | Eigenlabs | draft |
 | [Orba](controllers/expressive/orba.yaml) | Artiphon | stub |
 | [Orba 2](controllers/expressive/orba-2.yaml) | Artiphon | stub |
+| [Instrument 1](controllers/expressive/instrument-1.yaml) | Artiphon | stub |
+| [Leap Motion](controllers/expressive/leap-motion.yaml) | Ultraleap | stub |
 | [GeoShred](controllers/expressive/geoshred.yaml) | MoForte | stub |
 
 ### Software / AUv3
@@ -103,6 +107,20 @@ This distinction is first-class in the schema. It's what separates a documentati
 | [nanoKONTROL2](controllers/cc-only/nanokontrol.yaml) | Korg | draft |
 | [Control Block](controllers/cc-only/control-block.yaml) | ROLI | stub |
 | [Oddball](controllers/cc-only/oddball.yaml) | Oddball | stub |
+| [FCB1010](controllers/cc-only/fcb1010.yaml) | Behringer | stub |
+| [MIDI Expression](controllers/cc-only/audiofront-midi-expression.yaml) | Audiofront | stub |
+
+---
+
+## Measuring a Controller
+
+[`tools/probe/index.html`](tools/probe/index.html) is a single offline page
+(Web MIDI: Chrome or Edge). Pick the controller's input, record, sweep each
+control slowly, then play. It reports, per stream, the distinct values, the
+smallest step, the **effective bits** (so a 14-bit message carrying 7-bit
+content is caught), the **update rate** while moving, 14-bit CC pairs, NRPNs
+and the number of note channels, and writes it all as YAML to paste into a
+profile.
 
 ---
 
@@ -147,7 +165,7 @@ Config file format for controllers that support it. Exquis developer mode (dynam
 **Later — Content Gaps**
 - Keyboard synths as controllers: MicroFreak (aftertouch + mod strip, `bidirectional: true`
   candidate), Alesis V-mini, and the broader Keystep family.
-- Pedal controllers: FCB-1010 / FCB-01 (dual expression pedals, CC11/CC4 — natural
+- Pedal controllers: FCB-1010 (stub added) / FCB-01 (dual expression pedals, CC11/CC4 — natural
   `cc-only` entries and proof-of-concept for the named-source registry).
 - Sensel Morph overlays: flesh out the `overlays:` schema with real Buchla Thunder
   and Piano overlay data.

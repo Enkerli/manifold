@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manifold Probe</title>
+<meta name="description" content="Measure what a MIDI controller actually sends: resolution, update rate, 14-bit pairs, MPE channels. Outputs YAML for a Manifold profile.">
+<style>
+/* Layout: one column of instrument-like panels; the stream table is the centre of gravity. */
+:root {
+  --bg: #f3f4f1; --panel: #ffffff; --ink: #1d2420; --ink-2: #4a544e; --muted: #707a73;
+  --line: #d9ddd7; --accent: #1f7a5c; --accent-ink: #ffffff; --warn: #a15c00; --bad: #b3261e;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121614; --panel: #1a201d; --ink: #e5ebe7; --ink-2: #b8c2bc; --muted: #8b968f;
+  --line: #2c3530; --accent: #4cc59a; --accent-ink: #0b1a14; --warn: #e0a04a; --bad: #f08a80; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #121614; --panel: #1a201d; --ink: #e5ebe7; --ink-2: #b8c2bc; --muted: #8b968f;
+  --line: #2c3530; --accent: #4cc59a; --accent-ink: #0b1a14; --warn: #e0a04a; --bad: #f08a80; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--sans); }
+main { max-width: 1100px; margin: 0 auto; padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin: 0 0 10px; }
+p { margin: 0 0 8px; }
+.lede { color: var(--ink-2); max-width: 70ch; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-top: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button, select { font: inherit; color: inherit; min-height: 38px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); padding: 0 12px; }
+button { cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:disabled, select:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.status { color: var(--ink-2); font-size: 0.9rem; }
+.rec { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.rec.on { background: var(--bad); }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+td.num { text-align: right; font-family: var(--mono); }
+tr[data-key] { cursor: pointer; }
+tr[data-key]:hover, tr.sel { background: var(--bg); }
+.tag { display: inline-block; font-size: 0.75rem; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); }
+.tag.hi { border-color: var(--accent); color: var(--accent); }
+.tag.warn { border-color: var(--warn); color: var(--warn); }
+canvas { width: 100%; height: 160px; display: block; background: var(--bg); border-radius: 8px; }
+pre { font-family: var(--mono); font-size: 0.82rem; background: var(--bg); border-radius: 8px; padding: 12px; overflow: auto; max-height: 420px; margin: 0; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.muted { color: var(--muted); }
+.help { font-size: 0.88rem; color: var(--ink-2); max-width: 75ch; }
+.help li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Manifold Probe</h1>
+  <p class="lede">Measures what a controller actually sends. Pick its MIDI input, press Record, then sweep each control slowly from minimum to maximum and back, and also play it the way you normally would. The table fills in as you go.</p>
+
+  <section class="panel" aria-labelledby="src-h">
+    <h2 id="src-h">Source</h2>
+    <div class="row">
+      <button id="enable" class="primary">Enable MIDI</button>
+      <label>Input <select id="input" disabled><option value="">None</option></select></label>
+      <button id="record" disabled><span class="rec" id="rec-dot"></span> Record</button>
+      <button id="clear">Clear</button>
+      <span class="status" id="status" role="status">Web MIDI needs Chrome, Edge or another browser that supports it.</span>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="streams-h">
+    <h2 id="streams-h">Streams</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Stream</th><th>Messages</th><th>Distinct</th><th>Range</th><th>Min step</th>
+          <th>Effective bits</th><th>Rate (msg/s)</th><th>Notes</th>
+        </tr></thead>
+        <tbody id="rows"><tr><td colspan="8" class="muted">Nothing captured yet.</td></tr></tbody>
+      </table>
+    </div>
+    <p class="help" style="margin-top:8px">Rate is the median while the control is moving (gaps over 250 ms are ignored). "Effective bits" comes from the range divided by the smallest step actually seen, so a 14-bit message that only ever moves in steps of 128 counts as 7 bits.</p>
+  </section>
+
+  <div class="grid2">
+    <section class="panel" aria-labelledby="plot-h">
+      <h2 id="plot-h">Selected stream</h2>
+      <canvas id="plot" width="1000" height="320" aria-label="Value over time for the selected stream"></canvas>
+      <p class="status" id="plot-caption">Click a row to plot it.</p>
+    </section>
+    <section class="panel" aria-labelledby="yaml-h">
+      <h2 id="yaml-h">For the Manifold profile</h2>
+      <pre id="yaml"># Record something first.</pre>
+      <div class="row" style="margin-top:10px">
+        <button id="copy">Copy YAML</button>
+        <button id="copy-log">Copy raw log (CSV)</button>
+        <span class="status" id="copy-status"></span>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>How to measure well</h2>
+    <ul class="help">
+      <li><strong>Resolution:</strong> sweep slowly. A fast sweep skips values and understates the real resolution.</li>
+      <li><strong>Update rate:</strong> hold a control in steady motion (a long, even breath crescendo) for a few seconds.</li>
+      <li><strong>14-bit:</strong> a CC from 0–31 followed within 3 ms by the same CC + 32 is treated as one 14-bit value. NRPNs (CC 99/98 with 6/38) are reported separately.</li>
+      <li><strong>MPE:</strong> notes and pitch bend on several channels at once show up as one stream per channel; the summary counts the channels.</li>
+      <li>Nothing leaves the page. Copy the YAML into the controller's profile and mark the values as measured.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+"use strict";
+// ── Analysis (pure; fed {t, bytes}) ─────────────────────────────────────────
+const PAIR_WINDOW_MS = 3;   // MSB then LSB within this window = one 14-bit value
+const ACTIVE_GAP_MS = 250;  // longer gaps don't count toward update rate
+
+function makeAnalyzer() {
+  const streams = new Map();     // key → { key, label, kind, max, samples: [{t, v}] }
+  const log = [];
+  const pendingMsb = new Map();  // `${ch}:${cc}` → { t, v } waiting for its LSB
+  const nrpn = new Map();        // ch → { param, msb }
+  let first = null;
+
+  function push(key, label, kind, max, t, v) {
+    let s = streams.get(key);
+    if (!s) { s = { key, label, kind, max, samples: [] }; streams.set(key, s); }
+    s.samples.push({ t, v });
+  }
+
+  function feed(t, bytes) {
+    if (!bytes.length) return;
+    if (first === null) first = t;
+    log.push([t - first, ...bytes]);
+    const st = bytes[0];
+    if (st >= 0xf0) { if (st === 0xf0) push("sysex", "SysEx", "sysex", 0, t, bytes.length); return; }
+    const type = st & 0xf0, ch = (st & 0x0f) + 1;
+    const d1 = bytes[1] ?? 0, d2 = bytes[2] ?? 0;
+    switch (type) {
+      case 0x90:
+        if (d2 > 0) { push(`note:${ch}`, `notes ch${ch}`, "notes", 127, t, d1); push(`vel:${ch}`, `velocity ch${ch}`, "velocity", 127, t, d2); }
+        break;
+      case 0xa0: push(`polyat:${ch}`, `poly pressure ch${ch}`, "poly_pressure", 127, t, d2); break;
+      case 0xd0: push(`cp:${ch}`, `channel pressure ch${ch}`, "channel_pressure", 127, t, d1); break;
+      case 0xe0: push(`pb:${ch}`, `pitch bend ch${ch}`, "pitch_bend", 16383, t, d1 | (d2 << 7)); break;
+      case 0xb0: cc(t, ch, d1, d2); break;
+    }
+  }
+
+  function cc(t, ch, num, val) {
+    // NRPN (99/98 select, 6/38 data) — reported as its own stream.
+    if (num === 99) { nrpn.set(ch, { param: (val << 7), msb: null }); return; }
+    if (num === 98) { const n = nrpn.get(ch) ?? { param: 0, msb: null }; n.param = (n.param & ~0x7f) | val; nrpn.set(ch, n); return; }
+    const n = nrpn.get(ch);
+    if (n && (num === 6 || num === 38)) {
+      if (num === 6) { n.msb = val; push(`nrpn:${ch}:${n.param}`, `NRPN ${n.param} ch${ch}`, "nrpn", 16383, t, val << 7); }
+      else if (n.msb !== null) {
+        const s = streams.get(`nrpn:${ch}:${n.param}`);
+        if (s && s.samples.length) s.samples[s.samples.length - 1].v = (n.msb << 7) | val;
+      }
+      return;
+    }
+    // 14-bit pairs: CC 0–31 (MSB) then CC n+32 (LSB) shortly after.
+    if (num >= 32 && num < 64) {
+      const m = pendingMsb.get(`${ch}:${num - 32}`);
+      if (m && t - m.t <= PAIR_WINDOW_MS) {
+        pendingMsb.delete(`${ch}:${num - 32}`);
+        push(`cc14:${ch}:${num - 32}`, `CC${num - 32}+${num} (14-bit) ch${ch}`, "cc14", 16383, m.t, (m.v << 7) | val);
+        retractMsb(ch, num - 32, m.t);
+        return;
+      }
+    }
+    push(`cc:${ch}:${num}`, `CC${num} ch${ch}`, "cc", 127, t, val);
+    if (num < 32) pendingMsb.set(`${ch}:${num}`, { t, v: val });
+  }
+
+  // An MSB that turned out to be half of a 14-bit pair shouldn't also count as a 7-bit sample.
+  function retractMsb(ch, num, t) {
+    const s = streams.get(`cc:${ch}:${num}`);
+    if (!s) return;
+    const last = s.samples[s.samples.length - 1];
+    if (last && last.t === t) s.samples.pop();
+    if (!s.samples.length) streams.delete(`cc:${ch}:${num}`);
+  }
+
+  function stats(s) {
+    const vals = s.samples.map((x) => x.v);
+    const distinct = [...new Set(vals)].sort((a, b) => a - b);
+    let minStep = Infinity;
+    for (let i = 1; i < distinct.length; i++) minStep = Math.min(minStep, distinct[i] - distinct[i - 1]);
+    const lo = distinct[0], hi = distinct[distinct.length - 1];
+    const effBits = distinct.length > 1 ? Math.log2((hi - lo) / minStep + 1) : 0;
+    const gaps = [];
+    for (let i = 1; i < s.samples.length; i++) {
+      const g = s.samples[i].t - s.samples[i - 1].t;
+      if (g > 0 && g <= ACTIVE_GAP_MS) gaps.push(g);
+    }
+    gaps.sort((a, b) => a - b);
+    const median = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null;
+    let repeats = 0, bigJump = 0;
+    for (let i = 1; i < vals.length; i++) {
+      if (vals[i] === vals[i - 1]) repeats++;
+      bigJump = Math.max(bigJump, Math.abs(vals[i] - vals[i - 1]));
+    }
+    return {
+      messages: vals.length, distinct: distinct.length, lo, hi,
+      minStep: distinct.length > 1 ? minStep : null,
+      effBits, rate: median ? 1000 / median : null, repeats, bigJump,
+    };
+  }
+
+  return { feed, streams, stats, log, reset() { streams.clear(); log.length = 0; pendingMsb.clear(); nrpn.clear(); first = null; } };
+}
+
+// ── View ────────────────────────────────────────────────────────────────────
+const A = makeAnalyzer();
+const $ = (id) => document.getElementById(id);
+let access = null, input = null, recording = false, selected = null, dirty = false;
+
+const fmt = (x, d = 0) => (x === null || x === undefined || !isFinite(x) ? "—" : x.toFixed(d));
+const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function notesFor(s, st) {
+  const tags = [];
+  if (s.kind === "cc14" || s.kind === "nrpn") tags.push(`<span class="tag hi">14-bit message</span>`);
+  if ((s.kind === "pitch_bend" || s.kind === "cc14" || s.kind === "nrpn") && st.minStep >= 128) tags.push(`<span class="tag warn">7-bit in disguise</span>`);
+  if (s.kind === "cc" && st.distinct > 1 && st.minStep > 1) tags.push(`<span class="tag warn">skips values (step ${st.minStep})</span>`);
+  if (st.repeats > st.messages * 0.3 && st.messages > 20) tags.push(`<span class="tag">${Math.round(100 * st.repeats / st.messages)}% repeats</span>`);
+  return tags.join(" ");
+}
+
+function render() {
+  dirty = false;
+  const list = [...A.streams.values()].sort((a, b) => a.key.localeCompare(b.key, "en", { numeric: true }));
+  $("rows").innerHTML = list.length ? list.map((s) => {
+    const st = A.stats(s);
+    return `<tr data-key="${escapeHtml(s.key)}" class="${s.key === selected ? "sel" : ""}" tabindex="0">
+      <td>${escapeHtml(s.label)}</td><td class="num">${st.messages}</td><td class="num">${st.distinct}</td>
+      <td class="num">${st.lo}–${st.hi}</td><td class="num">${fmt(st.minStep)}</td>
+      <td class="num">${fmt(st.effBits, 1)}</td><td class="num">${fmt(st.rate, 0)}</td><td>${notesFor(s, st)}</td></tr>`;
+  }).join("") : `<tr><td colspan="8" class="muted">Nothing captured yet.</td></tr>`;
+  $("yaml").textContent = yaml(list);
+  plot();
+}
+
+function scheduleRender() { if (!dirty) { dirty = true; requestAnimationFrame(render); } }
+
+function yaml(list) {
+  if (!list.length) return "# Record something first.";
+  const chans = new Set(list.filter((s) => s.kind === "notes").map((s) => s.key.split(":")[1]));
+  const out = [
+    `# Manifold Probe: ${input ? input.name : "input"} · ${new Date().toISOString().slice(0, 10)}`,
+    `# Measured values. Paste the relevant ones into the profile and keep "measured" in a comment.`,
+    "measured:",
+  ];
+  if (chans.size > 1) out.push(`  note_channels: ${chans.size}   # notes on several channels: MPE or channel rotation`);
+  out.push("  streams:");
+  for (const s of list) {
+    const st = A.stats(s);
+    const res = s.max > 127 ? (st.effBits > 7.5 ? "14bit" : "7bit  # 14-bit message, 7-bit content") : "7bit";
+    out.push(`    - stream: "${s.label}"`, `      kind: ${s.kind}`, `      messages: ${st.messages}`,
+      `      distinct_values: ${st.distinct}`, `      range: [${st.lo}, ${st.hi}]`,
+      `      min_step: ${st.minStep ?? "null"}`, `      effective_bits: ${fmt(st.effBits, 1)}`,
+      `      resolution: ${res}`, `      update_rate: ${st.rate ? Math.round(st.rate) : "null"}   # msg/s, median while moving`);
+  }
+  return out.join("\n");
+}
+
+function plot() {
+  const c = $("plot"), g = c.getContext("2d");
+  const css = getComputedStyle(document.documentElement);
+  g.clearRect(0, 0, c.width, c.height);
+  const s = selected && A.streams.get(selected);
+  if (!s || !s.samples.length) { $("plot-caption").textContent = "Click a row to plot it."; return; }
+  const t0 = s.samples[0].t, t1 = s.samples[s.samples.length - 1].t || t0 + 1;
+  const span = Math.max(1, t1 - t0);
+  g.strokeStyle = css.getPropertyValue("--line"); g.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { const y = (c.height * i) / 4; g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke(); }
+  g.strokeStyle = css.getPropertyValue("--accent"); g.lineWidth = 2; g.beginPath();
+  s.samples.forEach((p, i) => {
+    const x = ((p.t - t0) / span) * (c.width - 8) + 4;
+    const y = c.height - 6 - (p.v / (s.max || 1)) * (c.height - 12);
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  });
+  g.stroke();
+  $("plot-caption").textContent = `${s.label}: ${s.samples.length} messages over ${(span / 1000).toFixed(1)} s, full scale 0–${s.max}.`;
+}
+
+// ── MIDI ────────────────────────────────────────────────────────────────────
+async function enable() {
+  if (!navigator.requestMIDIAccess) { $("status").textContent = "This browser has no Web MIDI. Use Chrome or Edge on a Mac or PC."; return; }
+  try { access = await navigator.requestMIDIAccess({ sysex: true }); }
+  catch { try { access = await navigator.requestMIDIAccess(); } catch { $("status").textContent = "MIDI access was refused."; return; } }
+  const fill = () => {
+    const keep = $("input").value;
+    $("input").replaceChildren(new Option("None", ""));
+    for (const i of access.inputs.values()) $("input").add(new Option(i.name || i.id, i.id));
+    if ([...$("input").options].some((o) => o.value === keep)) $("input").value = keep;
+  };
+  fill(); access.onstatechange = fill;
+  $("input").disabled = false; $("enable").disabled = true;
+  $("status").textContent = `${access.inputs.size} input(s) found. Choose one.`;
+}
+
+function choose() {
+  if (input) input.onmidimessage = null;
+  input = access && access.inputs.get($("input").value) || null;
+  $("record").disabled = !input;
+  if (input) { input.onmidimessage = (e) => { if (recording) { A.feed(e.timeStamp, Array.from(e.data)); scheduleRender(); } };
+    $("status").textContent = `Listening to ${input.name}. Press Record.`; }
+}
+
+function toggleRecord() {
+  recording = !recording;
+  $("rec-dot").classList.toggle("on", recording);
+  $("record").lastChild.textContent = recording ? " Stop" : " Record";
+  $("status").textContent = recording ? "Recording. Sweep each control slowly, then play." : "Stopped. Results stay until you clear them.";
+}
+
+async function copy(text, what) {
+  try { await navigator.clipboard.writeText(text); $("copy-status").textContent = `${what} copied.`; }
+  catch { $("copy-status").textContent = "Copy was blocked: select the text and copy it by hand."; }
+}
+
+$("enable").addEventListener("click", enable);
+$("input").addEventListener("change", choose);
+$("record").addEventListener("click", toggleRecord);
+$("clear").addEventListener("click", () => { A.reset(); selected = null; render(); });
+$("rows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-key]"); if (tr) { selected = tr.dataset.key; render(); } });
+$("rows").addEventListener("keydown", (e) => { if (e.key === "Enter") { const tr = e.target.closest("tr[data-key]"); if (tr) { selected = tr.dataset.key; render(); } } });
+$("copy").addEventListener("click", () => copy($("yaml").textContent, "YAML"));
+$("copy-log").addEventListener("click", () => copy("t_ms,bytes\n" + A.log.map(([t, ...b]) => `${t.toFixed(2)},${b.join(" ")}`).join("\n"), "Log"));
+
+window.manifoldProbe = { analyzer: A, render, feed: (t, b) => { A.feed(t, b); scheduleRender(); } };
+</script>
+</body>
+</html>

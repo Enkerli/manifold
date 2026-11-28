@@ -92,6 +92,10 @@ vane:
     - Breath-only — must be paired with a separate note source in Vane
     - Artinoise also makes re.corder; check for shared MIDI conventions
   notes: >
+    Open question (2026-11): is the breath SENSOR finer than its 7-bit
+    output? Measure with tools/probe (distinct values, min step, update
+    rate, any CC2+CC34 pairing) before choosing between smoothing in
+    software, a 14-bit output if configurable, or deeper work.
     The Zefiro Pro's accelerometer opens up gestural performance dimensions
     beyond what most breath controllers offer. Worth investigating whether
     the accelerometer data is usable for musically meaningful modulation

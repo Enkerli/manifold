@@ -1,0 +1,37 @@
+# Vane Controller Profile — Diosynth
+# Schema version: 0.2
+
+meta:
+  name: Diosynth
+  slug: diosynth
+  manufacturer: null  # TODO: verify
+  version: null
+  category: wind
+  schema_version: "0.2"
+  status: stub
+  notes: >
+    Wind synthesizer that also works as a wind controller. Sends MIDI much like
+    the Sylphyo and appears over USB audio too, so a computer gets both its
+    control data and its sound (music-suite docs/WIND_JAM.md, 2026-08).
+
+connectivity:
+  protocol: [standard-midi]
+  connection: [usb]  # TODO: verify other connections
+  middleware_required: true
+  middleware: []
+  companion_app: null       # TODO: verify
+  companion_app_platforms: []
+
+implementation:
+  type: null                # TODO: verify
+  config_method: null       # TODO: verify
+  notes: null
+
+# sends / expression: TODO. Measure with tools/probe (sweep each control, then play)
+# and copy the measured values here, marked as measured.
+
+vane:
+  profile_status: stub
+  quirks:
+    - USB audio and MIDI at once (owner's experience)
+  notes: null

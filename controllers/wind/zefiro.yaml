@@ -56,6 +56,15 @@ sends:
       resolution: 7bit
       update_rate: 200        # measured: maximum, while moving
       configurable: null    # TODO
+    - cc: 1
+      name: Lip sensor
+      description: >
+        Measured 2026-11-28: on/off only, 0 or 127, about 8 changes a second
+        at most. It follows lip contact: 0 as the lips leave between
+        phrases, 127 as they return, often just before breath rises.
+      param_type: discrete
+      resolution: 1bit        # measured: two values
+      configurable: null      # TODO
     # Zefiro Pro accelerometer CCs — TODO: research
     - cc: null
       name: Accelerometer X
@@ -99,19 +108,23 @@ vane:
   quirks:
     - Breath-only — must be paired with a separate note source in Vane
     - >
-      Measured 2026-11-28: the top of the range is reached in one or two
-      5 ms steps (e.g. 81 → 127, 99 → 127), and 127 is hit on most
-      phrases. Either the response curve is steep at the top or the gain
-      saturates (check sensitivity/curve settings, if any).
+      Measured 2026-11-28 (two captures): slow crescendos step by 1–3 all
+      the way to 127; only fast attacks reach the top in a few 5 ms steps.
+      127 is reached on most phrases, so the gain is on the high side, but
+      the curve itself has no cliff.
     - >
-      Measured: on release, breath often snaps to 0 from a mid value
-      (26 → 0, 39 → 26 → 0, 12 → 0) instead of ramping down, which is
-      audible as an abrupt note end on breath-to-amplitude patches.
+      Measured: slow releases ramp 3, 2, 1, 0; fast releases fall quickly
+      and sometimes end with a jump to 0 from 10–40, out of line with the
+      descent before it.
+    - >
+      Measured glitch under hard blowing: the value goes 127 → 0 → ~60–90
+      within 5–10 ms, repeatedly (e.g. 182039 ms: 127, 0, 70). Physically
+      impossible for breath, so filter it: a drop to 0 that recovers within
+      ~10 ms is a dropout, not a release.
     - >
       Measured: at steady low breath the value dithers between neighbours
       (20, 21, 20, 21…), which suggests a finer underlying signal
       quantised to 7 bits. Suggestive, not proof of sensor resolution.
-    - Sent CC1 = 0 once at the end of a capture (on disconnect?). TODO verify
     - Artinoise also makes re.corder; check for shared MIDI conventions
   notes: >
     Open question (2026-11): is the breath SENSOR finer than its 7-bit
